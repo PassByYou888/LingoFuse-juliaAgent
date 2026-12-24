@@ -1,11 +1,57 @@
 # LingoFuse-juliaAgent
 
+English | [简体中文](README_zh.md)
+
 Official **Julia** client for the unified **Z-AgentHub** LingoFuse JSON protocol. It connects to `ipc:z_agenthub` / `ZAgentHub` and exposes sessions, chat, tools, health, manifest and raw API calls through typed Julia interfaces.
 
 - Language: Julia 1.10+ (1.13.1 verified)
 - Transport: LingoFuse IPC through the vendored Julia binding and C shim
 - Protocol: Z-AgentHub 1.1.x (22 APIs / 21 tools)
 - Dependency: JSON3 1.x only
+
+<!-- z-agenthub-language-fit-start -->
+
+## Julia: give researchers their hypotheses back
+
+A researcher should spend the day testing models, not stitching CSV loaders, solver flags and plot settings together. Julia already makes the numerical work expressive; this client lets an Agent call that work while the researcher keeps ownership of the method.
+
+### Research task: manual glue vs. Julia plus Hub
+
+| Research step | Manual glue today | Julia client + Hub |
+| --- | --- | --- |
+| Load and clean data | Ad-hoc scripts per study | Tool wraps the loader |
+| Run a parameter sweep | Hand-edited run scripts | Agent plans variants and runs |
+| Explain a result | Copy plots into slides | Session keeps code and charts |
+
+### What the Agent adds to a Julia workflow
+
+- Keep numerical models, solvers and plotting in Julia; expose chosen functions as tools and let Z-AgentHub plan experiments around them.
+- Ask for a comparison in natural language, then inspect the solver settings, data slice and chart that produced the answer.
+- Start a long computation in one session and continue the interpretation from a notebook, terminal or another language client.
+
+### From a research question to a reproducible result
+
+```mermaid
+flowchart TD
+    Question["Research question"] --> Hub["Z-AgentHub experiment plan"]
+    Hub --> Tool["Julia tool provider"]
+    Tool --> Data["Load and validate data"]
+    Data --> Solve["Run model or simulation"]
+    Solve --> Plot["Generate chart and metrics"]
+    Plot --> Report["Reproducible result"]
+    Report --> Hub
+    Hub --> Researcher["Researcher reviews method"]
+```
+
+### Where the research day disappears
+
+- JIT startup and repeated compilation make exploratory loops feel slow when every small script restarts the environment.
+- Multiple dispatch and a rich type system are powerful, but package environments can conflict across projects.
+- Deployment and web integration are weaker than the numerical core, so sharing a live experiment often becomes manual work.
+
+Z-AgentHub owns planning, session state and model access; Julia owns the math, solvers and charts. This repository is the typed Julia client, transport and probe that connect them.
+
+---
 
 ## Architecture
 

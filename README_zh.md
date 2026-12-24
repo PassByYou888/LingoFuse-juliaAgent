@@ -1,11 +1,57 @@
 # LingoFuse-juliaAgent
 
+[English](README.md) | 简体中文
+
 **Z-AgentHub** 统一 LingoFuse JSON 协议的官方 **Julia** 客户端。默认连接 `ipc:z_agenthub` / `ZAgentHub`，通过类型化 Julia 接口提供会话、聊天、工具、健康检查、能力清单与原始 API 调用。
 
 - 语言：Julia 1.10+（已实测 1.13.1）
 - 传输：内置 LingoFuse Julia 绑定与 C shim，走 IPC
 - 协议：Z-AgentHub 1.1.x（22 APIs / 21 tools）
 - 依赖：仅 JSON3 1.x
+
+<!-- z-agenthub-language-fit-start -->
+
+## Julia：把时间还给假设，而不是粘合脚本和画图
+
+研究者应该花时间检验模型，而不是把 CSV 读取、求解器参数和画图设置缝在一起。Julia 已经让数值工作表达得很自然；这个客户端让 Agent 调用这些能力，同时把方法控制权留给研究者。
+
+### 研究任务：手工胶水与 Julia 加 Hub
+
+| 研究步骤 | 现在的手工活 | Julia 客户端加 Hub |
+| --- | --- | --- |
+| 读取清洗数据 | 每项研究写一份脚本 | 工具包装读取器 |
+| 跑参数扫描 | 手改运行脚本 | Agent 规划变体并执行 |
+| 解释结果 | 把图拷进幻灯片 | 会话保留代码和图表 |
+
+### Agent 给 Julia 工作流增加什么
+
+- 数值模型、求解器和绘图继续留在 Julia；把选定函数暴露成工具，由 Z-AgentHub 围绕它们规划实验。
+- 用自然语言要求对比，再核对得到答案所用的求解器设置、数据切片和图表。
+- 在一个会话里发起长计算，再从 Notebook、终端或其他语言客户端继续解释结果。
+
+### 从研究问题到可复现结果
+
+```mermaid
+flowchart TD
+    Question["研究问题"] --> Hub["Z-AgentHub 实验计划"]
+    Hub --> Tool["Julia 工具提供者"]
+    Tool --> Data["读取并校验数据"]
+    Data --> Solve["运行模型或仿真"]
+    Solve --> Plot["生成图表与指标"]
+    Plot --> Report["可复现结果"]
+    Report --> Hub
+    Hub --> Researcher["研究者核对方法"]
+```
+
+### 研究时间都耗在哪
+
+- JIT 首次编译和重复编译让探索循环显得慢，每个小脚本都重启一次环境。
+- 多重分派和丰富类型系统很强大，但不同项目的包环境容易冲突。
+- 部署和 Web 集成弱于数值核心，分享一个在线实验经常变成手工活。
+
+规划、会话状态和模型访问归 Z-AgentHub；数学、求解器和图表归 Julia。本仓库是连接两者的类型化 Julia 客户端、传输和探针。
+
+---
 
 ## 架构
 
