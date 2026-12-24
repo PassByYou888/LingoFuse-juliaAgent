@@ -1,0 +1,6 @@
+temp/
+*.cov
+*.mem
+*.ji
+*.log
+docs/
