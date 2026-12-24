@@ -1,0 +1,172 @@
+# LingoFuse-juliaAgent
+
+Official **Julia** client for the unified **Z-AgentHub** LingoFuse JSON protocol. It connects to `ipc:z_agenthub` / `ZAgentHub` and exposes sessions, chat, tools, health, manifest and raw API calls through typed Julia interfaces.
+
+- Language: Julia 1.10+ (1.13.1 verified)
+- Transport: LingoFuse IPC through the vendored Julia binding and C shim
+- Protocol: Z-AgentHub 1.1.x (22 APIs / 21 tools)
+- Dependency: JSON3 1.x only
+
+## Architecture
+
+```mermaid
+flowchart LR
+  App["Julia application"] --> Client["ZAgentHub.Client"]
+  Client --> Opts["Options / token"]
+  Client --> Transport["AbstractTransport"]
+  Transport --> Real["LingoFuseTransport"]
+  Real --> LF["LingoFuse IPC"]
+  LF --> Hub["Z-AgentHub"]
+  Hub --> Caps["Sessions / Chat / Tools"]
+  Client -. unit tests .-> Fake["FakeTransport"]
+```
+
+The client talks to the same endpoint and JSON envelopes as the Pascal, C++, C#, TypeScript, Go, Rust, Java, Python, Ruby, Dart, Nim and Elixir clients, so any number of language clients can share one hub and one session store.
+
+## Request flow
+
+```mermaid
+sequenceDiagram
+    participant App as Julia app
+    participant C as ZAgentHub.Client
+    participant T as LingoFuseTransport
+    participant L as LingoFuse runtime
+    participant H as Z-AgentHub
+    App->>C: create_session(title, agent)
+    C->>C: inject token and build payload
+    C->>T: transport_call(api, payload)
+    T->>L: write JSON + NUL and call target
+    L->>H: ipc:z_agenthub request
+    H-->>L: JSON envelope ok/data/error
+    L-->>T: raw response bytes
+    T->>T: truncate at NUL and decode JSON
+    T-->>C: Dict response
+    C->>C: validate ok and unwrap data
+    C-->>App: Session struct
+```
+
+## Connection lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Connected: connect! (prepare_client + check_api)
+    Connected --> Connected: call_raw / chat / session calls
+    Connected --> Closed: close! (clear events, exit, shutdown)
+    Closed --> [*]
+```
+
+## Requirements
+
+| Component | Requirement |
+| --- | --- |
+| Julia | 1.10 or newer (1.13.1 verified) |
+| Package | JSON3 1.x via Julia package manager |
+| Runtime | LingoFuse x64 DLLs and bundled shim DLL |
+
+The build script resolves Julia from `LF_JULIA`, `PATH`, and common install locations, and resolves the runtime from `LF_BINARY` or `PATH`. The repository vendors the upstream Julia binding in `src/` and ships `c_ext/real/lf_shim_real.dll`.
+
+## Build and test
+
+```powershell
+.\build.ps1
+.\test.ps1
+```
+
+`build.ps1` verifies the bundled shim, instantiates the Julia project, loads `ZAgentHub`, and checks the probe CLI. `test.ps1 -Clean` rebuilds and runs all unit checks.
+
+## Quick start
+
+```julia
+using ZAgentHub
+
+client = Client(Options())
+try
+    connect!(client)
+
+    info = service_info(client)
+    health_info = health(client)
+    tools_info = tools(client)
+
+    session = create_session(client, "julia demo", "default")
+    loaded = get_session(client, session.id)
+
+    reply = chat(client, "hello"; session_id=session.id)
+    println(reply.answer)
+
+    delete_session(client, session.id)
+finally
+    close!(client)
+end
+```
+
+Set a token when authentication is enabled:
+
+```julia
+client = Client(Options(token="your-token"))
+```
+
+The configured token is added to every request unless the payload already contains a `token` field.
+
+## Client API
+
+| Capability | Julia API | Verified |
+| --- | --- | --- |
+| Service discovery | `service_info` | Real IPC |
+| Health and manifest | `health`, `manifest` | Real IPC |
+| Tool catalog | `tools` | Real IPC |
+| Session lifecycle | `create_session`, `list_sessions` | Real IPC |
+| Session lookup | `get_session`, `delete_session` | Shared session |
+| Chat | `chat`, `ChatOptions` | Unit tests |
+| Raw API call | `call_raw` | Unit tests |
+| Token auth | `Options.token` | Unit tests |
+| Error model | `APIError` | Unit tests |
+
+`APIError` carries `api`, `code`, `status`, `detail` and `payload`. Business envelopes are checked for a boolean `ok` and unwrapped from `data`; `service_info` returns the direct service object. `AgentTask` is used as the task type name to avoid a collision with `Base.Task`.
+
+## Probe
+
+```powershell
+julia --project=. --startup-file=no --threads=2 src/z_agenthub_probe.jl --title "Julia Probe" --keep-session
+julia --project=. --startup-file=no --threads=2 src/z_agenthub_probe.jl --session sess_xxx --delete-session
+```
+
+Supported flags: `--endpoint`, `--app`, `--token`, `--timeout`, `--session`, `--title`, `--keep-session`, `--delete-session`, `--chat`, `--help`.
+
+Environment defaults: `Z_AGENTHUB_ENDPOINT`, `Z_AGENTHUB_APP`, `Z_AGENTHUB_TOKEN`, `Z_AGENTHUB_SESSION`. Ensure the LingoFuse runtime directory is present in `PATH` or run through the scripts with `LF_BINARY`.
+
+## Verified interoperability
+
+- 78 unit assertions pass using `FakeTransport`.
+- Real IPC against Z-AgentHub 1.1.1 returns 22 APIs, 21 tools and `health_ok = true`.
+- Probe session `sess_8e7e79417be8` completed create, read, list and delete.
+- Shared session `sess_e65ce1cde45e` was created by Julia, joined and read by Go, then read and deleted by Julia.
+
+Official client repositories now cover Pascal v1/v3, C++, C#/.NET, TypeScript, Go, Rust, Java, Python, Ruby, Dart, Nim, Elixir and Julia.
+
+## Project layout
+
+```text
+LingoFuse-juliaAgent/
+├─ Project.toml / Manifest.toml  Julia package metadata
+├─ src/ZAgentHub.jl              Client, error and transport types
+├─ src/z_agenthub_probe.jl       Interoperability probe CLI
+├─ src/LingoFuse.jl              Vendored LingoFuse Julia binding
+├─ c_ext/                        Shim sources and prebuilt DLL
+├─ test/runtests.jl              Dependency-free unit tests
+├─ build.ps1                     Resolve tools and verify package
+├─ test.ps1                      Build and run unit tests
+└─ README.md / README_zh.md
+```
+
+## Notes and boundaries
+
+- Verified on Windows x64 with Julia 1.13.1, JSON3 1.14.4 and Z-AgentHub 1.1.1.
+- Linux and macOS were not tested; another platform needs a matching LingoFuse shared library and shim rebuild.
+- The client does not spawn a hub; start Z-AgentHub first and make sure its runtime DLLs are reachable.
+- `chat` requires a task id in the response and raises `APIError` when it is missing.
+- The prebuilt shim targets Windows x64; rebuild it from `c_ext/real` for other toolchains.
+
+## License
+
+MIT
